@@ -1,0 +1,403 @@
+openapi: 3.0.3
+info:
+  title: Digital Proof Service API
+  version: 1.0.0
+  description: |
+    Prove that a digest existed at a point in time **without storing the original file**.
+
+    ## Authentication for third-party integrations
+
+    Set the server environment variable `API_KEY` to a long random secret.
+    When it is set, every `/api/v1/*` request must include one of:
+
+    - Header `X-API-Key: <your-key>`
+    - Header `Authorization: Bearer <your-key>`
+
+    Health checks (`/health/*`), the operator UI, OpenAPI, and Swagger docs stay public.
+
+    Generate a key:
+
+    ```bash
+    openssl rand -hex 32
+    ```
+
+    Then set it in Docker Compose / `.env`:
+
+    ```bash
+    API_KEY=your-generated-hex-secret
+    ```
+
+    In Swagger UI click **Authorize**, paste the same value, and try requests.
+  contact:
+    name: DPS operators
+servers:
+  - url: /
+    description: This DPS instance
+tags:
+  - name: Health
+  - name: Proofs
+  - name: Chain
+paths:
+  /health/live:
+    get:
+      tags: [Health]
+      summary: Liveness probe
+      security: []
+      responses:
+        "200":
+          description: Process is up
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveResponse"
+  /health/ready:
+    get:
+      tags: [Health]
+      summary: Readiness probe (includes database ping)
+      security: []
+      responses:
+        "200":
+          description: Database reachable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+        "503":
+          description: Database unavailable
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReadyResponse"
+  /api/v1/proofs:
+    post:
+      tags: [Proofs]
+      summary: Create proof
+      description: Registers a client-computed SHA-256 digest in the evidence chain.
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateProofRequest"
+            example:
+              hash: "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+              algorithm: "SHA-256"
+              metadata:
+                documentType: contract
+      responses:
+        "201":
+          description: Proof created
+          headers:
+            X-Proof-Id:
+              schema:
+                type: string
+                format: uuid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateProofResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/v1/proofs/verify:
+    post:
+      tags: [Proofs]
+      summary: Verify document hash
+      description: |
+        Returns whether the digest is known to DPS.
+        `valid=true` only means the hash was registered — not legal validity of a document.
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyRequest"
+            example:
+              hash: "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+              algorithm: "SHA-256"
+      responses:
+        "200":
+          description: Lookup result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/v1/proofs/{id}:
+    get:
+      tags: [Proofs]
+      summary: Get proof by id
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProofId"
+      responses:
+        "200":
+          description: Proof
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetProofResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/v1/proofs/{id}/evidence:
+    get:
+      tags: [Proofs]
+      summary: Get evidence link for a proof
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/ProofId"
+      responses:
+        "200":
+          description: Evidence chain fields
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GetEvidenceResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /api/v1/chain/verify:
+    post:
+      tags: [Chain]
+      summary: Verify entire evidence chain
+      description: Recomputes every evidence hash in creation order. No request body fields are required.
+      security:
+        - ApiKeyAuth: []
+        - BearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+            example: {}
+      responses:
+        "200":
+          description: Chain status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VerifyChainResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+      description: |
+        Same value as the server `API_KEY` environment variable.
+        Preferred header for server-to-server integrations.
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        Alternative to `X-API-Key`. Send `Authorization: Bearer <API_KEY>`.
+  parameters:
+    ProofId:
+      in: path
+      name: id
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    BadRequest:
+      description: Validation error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing or invalid API key
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          example:
+            error:
+              code: UNAUTHORIZED
+              message: valid API key required
+    NotFound:
+      description: Proof not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    RateLimited:
+      description: Too many requests
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+  schemas:
+    LiveResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+    ReadyResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+        database:
+          type: string
+          example: ok
+    CreateProofRequest:
+      type: object
+      required: [hash]
+      additionalProperties: false
+      properties:
+        hash:
+          type: string
+          minLength: 64
+          maxLength: 64
+          pattern: "^[0-9a-fA-F]{64}$"
+          description: SHA-256 hex digest computed by the client
+        algorithm:
+          type: string
+          enum: [SHA-256]
+          default: SHA-256
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Optional JSON object (max 4 KiB)
+        createdBy:
+          type: string
+          maxLength: 255
+    CreateProofResponse:
+      type: object
+      properties:
+        proofId:
+          type: string
+          format: uuid
+        documentHash:
+          type: string
+        algorithm:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        previousEvidenceHash:
+          type: string
+        evidenceHash:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+    VerifyRequest:
+      type: object
+      required: [hash]
+      additionalProperties: false
+      properties:
+        hash:
+          type: string
+        algorithm:
+          type: string
+          enum: [SHA-256]
+    VerifyResponse:
+      type: object
+      properties:
+        known:
+          type: boolean
+        valid:
+          type: boolean
+        proofId:
+          type: string
+          format: uuid
+        registeredAt:
+          type: string
+          format: date-time
+    GetProofResponse:
+      type: object
+      properties:
+        proofId:
+          type: string
+          format: uuid
+        documentHash:
+          type: string
+        algorithm:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        previousEvidenceHash:
+          type: string
+        evidenceHash:
+          type: string
+        metadata:
+          type: object
+          additionalProperties: true
+        createdBy:
+          type: string
+    GetEvidenceResponse:
+      type: object
+      properties:
+        proofId:
+          type: string
+          format: uuid
+        documentHash:
+          type: string
+        previousEvidenceHash:
+          type: string
+        evidenceHash:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    VerifyChainResponse:
+      type: object
+      properties:
+        valid:
+          type: boolean
+        checkedProofs:
+          type: integer
+        brokenAt:
+          type: string
+          nullable: true
+          format: uuid
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string

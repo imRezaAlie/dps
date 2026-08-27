@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Digital Proof Service — prove a file existed, without storing the file.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#b8d4c4">
+  <title>DPS — Digital Proof Service</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <a class="skip" href="#register">Skip to register</a>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="hero">
+    <svg class="hero-art" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <linearGradient id="wash" x1="0.15" y1="0" x2="0.9" y2="1">
+          <stop offset="0%" stop-color="#e4f3ea"/>
+          <stop offset="42%" stop-color="#a8c9b6"/>
+          <stop offset="78%" stop-color="#245744"/>
+          <stop offset="100%" stop-color="#0d2a22"/>
+        </linearGradient>
+        <linearGradient id="vellum" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#f6fbf7"/>
+          <stop offset="100%" stop-color="#cfe3d6"/>
+        </linearGradient>
+        <filter id="soft">
+          <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"/>
+          <feDiffuseLighting in="n" lighting-color="#dff5e8" surfaceScale="1">
+            <feDistantLight azimuth="40" elevation="55"/>
+          </feDiffuseLighting>
+        </filter>
+      </defs>
+      <rect width="1440" height="900" fill="url(#wash)"/>
+      <g class="parallax" data-depth="0.02">
+        <ellipse cx="220" cy="180" rx="220" ry="90" fill="#d6ff3e" opacity="0.12"/>
+        <ellipse cx="1180" cy="720" rx="280" ry="120" fill="#0a3d2e" opacity="0.25"/>
+      </g>
+      <g class="parallax drift" data-depth="0.06">
+        <path class="page page-a" d="M760 70h430l50 50v620H760Z" fill="url(#vellum)" stroke="#132f26" stroke-width="3"/>
+        <path class="page page-b" d="M830 150h430l40 40v600H830Z" fill="#e8f4ec" stroke="#132f26" stroke-width="3"/>
+        <path class="page page-c" d="M900 230h390l36 36v540H900Z" fill="#f8fcf9" stroke="#132f26" stroke-width="3"/>
+        <g fill="none" stroke="#1a3d32" stroke-width="2" opacity="0.35">
+          <path d="M930 310h300M930 350h260M930 390h280M930 430h200"/>
+        </g>
+      </g>
+      <g class="chain-links parallax" data-depth="0.04" fill="none" stroke="#d6ff3e" stroke-width="4" stroke-linecap="round">
+        <path class="link" d="M120 560c40-50 90-50 130 0s90 50 130 0"/>
+        <path class="link" d="M380 560c40-50 90-50 130 0s90 50 130 0"/>
+        <path class="link" d="M640 560c40-50 90-50 130 0s90 50 130 0"/>
+        <path class="link" d="M900 560c40-50 90-50 130 0s90 50 130 0"/>
+      </g>
+      <g class="hash-river" fill="none" stroke="#10251c" stroke-width="2" opacity="0.55">
+        <path class="river" d="M-20 620 C 180 480, 360 740, 560 600 S 880 470, 1100 640 S 1320 780, 1500 680"/>
+      </g>
+      <g class="ticks" font-family="IBM Plex Mono, monospace" font-size="16" fill="#10251c" opacity="0.45">
+        <text x="70" y="250">sha256 · local</text>
+        <text x="1040" y="140">no file stored</text>
+        <text x="180" y="780">prev → evidence</text>
+      </g>
+    </svg>
+
+    <div class="hero-copy">
+      <p class="brand">DPS</p>
+      <h1>
+        <span class="line">Proof without</span>
+        <span class="line accent">the file.</span>
+      </h1>
+      <p class="lede">Hash stays on your machine. We keep only a chained timestamp.</p>
+      <div class="cta">
+        <a class="btn primary" href="#register"><span>Register a hash</span></a>
+        <a class="btn ghost" href="#verify">Look one up</a>
+      </div>
+    </div>
+
+    <div class="scroll-cue" aria-hidden="true">
+      <span>ledger</span>
+    </div>
+  </header>
+
+  <main class="ledger">
+    <div class="spine" aria-hidden="true"></div>
+
+    <section id="register" class="panel" data-step="01">
+      <div class="panel-head">
+        <span class="step">01</span>
+        <h2>Register</h2>
+      </div>
+      <p>Choose a file to hash here, or paste a SHA-256 digest. The file is never sent.</p>
+      <form id="register-form" novalidate>
+        <label class="drop" for="file-input">
+          <input id="file-input" type="file" name="file">
+          <span class="drop-mark" aria-hidden="true"></span>
+          <span id="file-label">Drop a file — it dissolves into a digest</span>
+        </label>
+        <div class="hash-meter" id="hash-meter" hidden>
+          <div class="hash-meter-bar" id="hash-meter-bar"></div>
+        </div>
+        <label>
+          Document hash
+          <input id="register-hash" name="hash" type="text" spellcheck="false" autocomplete="off" maxlength="64" placeholder="64-character SHA-256 hex" required>
+        </label>
+        <label>
+          Note <span class="opt">(optional JSON object)</span>
+          <input id="register-meta" name="metadata" type="text" spellcheck="false" maxlength="4000" placeholder='{"documentType":"contract"}'>
+        </label>
+        <button class="btn primary" type="submit"><span>Create proof</span></button>
+      </form>
+      <div id="register-out" class="result" hidden></div>
+    </section>
+
+    <section id="verify" class="panel" data-step="02">
+      <div class="panel-head">
+        <span class="step">02</span>
+        <h2>Verify</h2>
+      </div>
+      <p>Ask whether this digest was registered. Known is not a legal opinion.</p>
+      <form id="verify-form" novalidate>
+        <label>
+          Document hash
+          <input id="verify-hash" name="hash" type="text" spellcheck="false" autocomplete="off" maxlength="64" required>
+        </label>
+        <button class="btn primary" type="submit"><span>Verify hash</span></button>
+      </form>
+      <div id="verify-out" class="result" hidden></div>
+    </section>
+
+    <section id="lookup" class="panel" data-step="03">
+      <div class="panel-head">
+        <span class="step">03</span>
+        <h2>Lookup</h2>
+      </div>
+      <p>Fetch a receipt or its evidence link by proof id.</p>
+      <form id="lookup-form" novalidate>
+        <label>
+          Proof id
+          <input id="lookup-id" name="id" type="text" spellcheck="false" autocomplete="off" maxlength="36" placeholder="uuid" required>
+        </label>
+        <div class="cta">
+          <button class="btn primary" type="submit" data-mode="proof"><span>Get proof</span></button>
+          <button class="btn ghost" type="submit" data-mode="evidence">Get evidence</button>
+        </div>
+      </form>
+      <div id="lookup-out" class="result" hidden></div>
+    </section>
+
+    <section id="chain" class="panel" data-step="04">
+      <div class="panel-head">
+        <span class="step">04</span>
+        <h2>Chain</h2>
+      </div>
+      <p>This checks every stored proof, in the order they were created. If someone changed an old record, the chain breaks. You do not type a hash — just press the button.</p>
+      <svg class="chain-viz" id="chain-viz" viewBox="0 0 320 48" aria-hidden="true">
+        <path class="chain-path" id="chain-path" d="M8 24h48m0 0c8-14 24-14 32 0s24 14 32 0 24-14 32 0 24 14 32 0 24-14 32 0 24 14 32 0" fill="none" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <form id="chain-form" novalidate>
+        <button class="btn primary" type="submit" id="chain-submit"><span>Verify evidence chain</span></button>
+      </form>
+      <div id="chain-out" class="result" hidden></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <p class="colophon">Digital Proof Service · files stay local · full hashes never enter the logs</p>
+    <p class="links">
+      <a href="/docs">Swagger</a>
+      ·
+      <a href="/openapi.yaml">OpenAPI</a>
+      <a href="/health/live">Live</a>
+      <a href="/health/ready">Ready</a>
+    </p>
+    <form id="key-form" class="key-form">
+      <label>
+        API key <span class="opt">(only if the server requires one)</span>
+        <input id="api-key" type="password" name="apiKey" autocomplete="off" maxlength="256">
+      </label>
+    </form>
+  </footer>
+
+  <noscript>
+    <p class="noscript">JavaScript is required to hash files in the browser. You can still call the JSON API directly.</p>
+  </noscript>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

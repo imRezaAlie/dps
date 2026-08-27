@@ -1,0 +1,52 @@
+html {
+  box-sizing: border-box;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: inherit;
+}
+
+body {
+  margin: 0;
+  background: #eef3f0;
+}
+
+.docs-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.85rem 1.25rem;
+  background: #10251c;
+  color: #e8f3ec;
+  font-family: system-ui, sans-serif;
+  font-size: 0.95rem;
+}
+
+.docs-bar a {
+  color: #d6ff3e;
+  text-decoration: none;
+  font-weight: 700;
+}
+
+.docs-bar .sep {
+  opacity: 0.45;
+}
+
+.docs-bar .raw {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.swagger-ui .topbar {
+  display: none;
+}
+
+.swagger-ui .info {
+  margin: 1.5rem 0;
+}
+
+.swagger-ui .scheme-container {
+  background: #f7fbf8;
+}
